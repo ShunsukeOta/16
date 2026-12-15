@@ -7,6 +7,15 @@ export const axes = [
   ['駆け引き', 'まっすぐ', 'じらし合う', '気持ちをすぐに表したいか、その手前の時間を楽しみたいか。']
 ]
 
+// Order matches axes: each pair is [negative, positive].
+export const poles = [
+  ['Receive', 'Initiate'], ['Familiar', 'Novel'],
+  ['Words', 'Sensory'], ['Direct', 'Teasing']
+]
+function prefix(id) {
+  return poles.map(([lo,hi],i) => (id & (8 >> i) ? hi : lo)[0]).join('')
+}
+
 export const questions = [
   [0,  1, 'もう少し一緒にいたい夜は、自分から「もう一軒、行かない？」と誘いたい。'],
   [2, -1, '好きな人に耳元で名前を呼ばれると、それだけでドキッとする。'],
@@ -50,7 +59,11 @@ export function score(answers) {
   })
   const matches = profiles.filter(({id}) => totals.every((n, i) =>
     n === 0 || (n > 0) === Boolean(id & (8 >> i))))
-  return { matches, totals }
+  // A/B describes the average distance from the midpoint, not a fifth axis.
+  // Ties are candidates for browsing, not an assigned code.
+  const magnitude = totals.reduce((sum,n) => sum + Math.abs(n), 0) / axes.length
+  const suffix = matches.length !== 1 ? '' : magnitude >= max/2 ? 'A' : 'B'
+  return { matches, totals, suffix }
 }
 
 export const profiles = [
@@ -70,9 +83,15 @@ export const profiles = [
   ['恋の脚本家', '台詞は決めた。結末はふたり次第。', '二人のためにちょっとした別世界を用意する猫。役を決めて話してみたり、秘密の合言葉を作ったり。相手のアドリブに本気でときめきます。', 'こちらの想像を超えてくる、相手のとっさのひと言。', '今夜だけ、呼び名を変えてみない？'],
   ['月夜の案内人', '寄り道の理由は、もう少し手をつなぐこと。', '普段と違う道を選んで、自分から距離を縮めるタイプ。初めての風景の中で、相手が安心して身を寄せてくれると、ぐっと気持ちが高まります。', '少し冷えた夜に、コート越しに伝わるぬくもり。', 'この先、二人で歩いてみたい。手をつないでいい？'],
   ['真夜中の怪盗', '予告状は「今夜、ちょっと空けといて」。', 'いつもと違う舞台で、少しずつ期待を膨らませるのが好き。照明ひとつで空気を変える演出派です。何より好きなのは、相手が楽しそうに目を輝かせる瞬間。', '仕掛けに気づいた相手が、そっと距離を詰めたとき。', '今日は私が案内役。途中で交代もありね。']
-].map(([name, hook, story, trigger, line], id) => ({id, name, hook, story, trigger, line}))
+].map(([name, hook, story, trigger, line], id) => ({id, name, hook, story, trigger, line, prefix:prefix(id)}))
 
-export function shareText({name, hook}) {
-  return '夜の偏愛ねこ診断で「' + name + '」でした。\n' + hook + '\n#夜の偏愛ねこ診断 #16タイプ'
+export function typeCode(profile, suffix) {
+  return profile.prefix + (suffix === 'A' || suffix === 'B' ? '-' + suffix : '')
+}
+
+export function shareText(profile, suffix) {
+  const lead = suffix ? '私のタイプは' : '気になった候補は'
+  return lead + typeCode(profile,suffix) + '「' + profile.name + '」。\n' +
+    profile.hook + '\n#夜の偏愛ねこ診断 #16タイプ'
 }
 export const number = n => String(n).padStart(2, '0')

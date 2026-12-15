@@ -86,3 +86,26 @@ test('all 81 axis sign patterns produce exactly the compatible profiles', () => 
     }
   }
 })
+
+test('16 distinct letter codes, magnitude cutoff, candidate labels, share privacy', () => {
+  assert.equal(new Set(profiles.map(p=>p.prefix)).size,16)
+  assert.equal(profiles[14].prefix,'INSD')
+  assert.equal(profiles[0].prefix,'RFWD')
+  for(const p of profiles){
+    assert.match(p.prefix,/^[RI][FN][WS][DT]$/)
+    const votes=questions.map(([axis,sign])=>p.id & (8>>axis) ? sign : -sign)
+    assert.equal(score(votes).suffix,'A')
+    votes[0]=0
+    assert.equal(score(votes).suffix,'B')
+    for(const suffix of ['A','B']){
+      const text=shareText(p,suffix)
+      assert.ok(text.includes(p.prefix+'-'+suffix))
+      assert.doesNotMatch(text,/https?:|FANZA|広告|Q[0-9]+|%|やや|軸|点数/)
+    }
+  }
+  const ties=score(questions.map(([i,d])=>i===0?0:d*2))
+  assert.equal(ties.suffix,'')
+  assert.equal(score(Array(24).fill(0)).suffix,'')
+  assert.match(shareText(ties.matches[0],ties.suffix),/候補/)
+  assert.doesNotMatch(shareText(ties.matches[0],ties.suffix),/-[AB]/)
+})

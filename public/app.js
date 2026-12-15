@@ -1,10 +1,9 @@
-import { axes, questions, labels, max, score, profiles, shareText, number } from './quiz.js'
+import { axes, poles, typeCode, questions, labels, max, score, profiles, shareText, number } from './quiz.js'
 import { cat } from './neko.js'
 
 const app = document.querySelector('#app')
 const dialog = document.querySelector('#dialog')
 const content = document.querySelector('#content')
-const arrow = '<svg aria-hidden="true" viewBox="0 0 25 16" width="25" height="16"><path d="M1 8h22M16 1l7 7-7 7" fill="none" stroke="currentColor" stroke-width="2"/></svg>'
 const catalogEnabled = document.querySelector('meta[name="catalog"]')?.content === 'on'
 const pageSize = 4
 const pageCount = questions.length / pageSize
@@ -28,7 +27,7 @@ function modal(title, html) {
 document.querySelector('#close').onclick = () => dialog.close()
 document.querySelector('#info').onclick = () => modal('診断のしくみ', `
   <p>恋愛と性癖の「好み」を、4つのものさしで見る遊びです。良い・悪いはありません。</p>
-  ${axes.map(([label, lo, hi, text]) => `<h3>${label} ｜ ${lo}・${hi}</h3><p>${text}</p>`).join('')}
+  ${legend()}
   <h3>どうやって決まる？</h3>
   <p>1つの軸につき6問。回答を −2 〜 +2 点で数え、逆向きの設問は点数の符号を逆にします。合計点のプラス・マイナスで各軸の向きを決めます。4つの軸に2方向ずつで、組み合わせは16通りです。</p>
   <p>0点の軸は「どちらも」。ひとつに決めつけず候補を表示します。中央からの距離は今回の回答の偏りで、正確さや人口比ではありません。</p>
@@ -38,7 +37,7 @@ document.querySelector('#privacy').onclick = () => modal('広告・プライバ�
   <h3>回答を残さない設定</h3>
   <p>診断はこのブラウザ内で行います。回答や結果を外部に自動送信したり、端末の保存領域に記録したりしません。再読み込みすると診断はリセットされます。</p>
   <h3>シェアするとき</h3>
-  <p>シェア用の画像・文章には、タイプ名と一言が入ります。個別の回答や広告は入りません。送信先や公開範囲をご確認ください。保存した画像やコピーした文章は端末に残ります。</p>
+  <p>シェア用の画像・文章には、タイプコード、名前、一言が入ります。個別の回答や広告は入りません。送信先や公開範囲をご確認ください。保存した画像やコピーした文章は端末に残ります。</p>
   <h3>広告について</h3>
   <p>作品を見る操作をした場合に限り、タイプ番号と成人確認のフラグを当サイトのサーバーに送ります。サーバーはタイプに対応する検索語で作品を取得します。広告リンクを通じて購入があった場合、運営者が報酬を受け取ることがあります。</p>
   <p>サイトの配信にはIPアドレス等の通信情報が必要です。移動先での購入・データの扱いには、各サービスの規約が適用されます。</p>`)
@@ -58,7 +57,7 @@ function home() {
       <h2>ふたりきりのとき、<br>どんな猫になる？</h2>
       <p>誘い方も、ドキッとする瞬間も。<br>あなたの「好き」を4つの軸でひもときます。</p>
       <div class="facts"><b>全24問</b><i></i>約3分<i></i>登録不要</div>
-      <button class="cta" id="start">18歳以上です。診断を始める ${arrow}</button>
+      <button class="cta" id="start">18歳以上です。診断を始める</button>
       <button class="link" id="leave">18歳未満の方はこちら</button>
     </section>`, 'home')
   document.querySelector('#start').onclick = quiz
@@ -91,7 +90,7 @@ function quiz() {
     </div>
     <form autocomplete="off">${indexes.map(question).join('')}
       <div class="actions"><button type="button" id="back" class="link">戻る</button>
-      <button id="next" class="cta">${last ? '結果を見る' : '次の4問へ'} ${arrow}</button></div>
+      <button id="next" class="cta">${last ? '結果を見る' : '次の4問へ'}</button></div>
       <div id="warning" role="alert"></div>
     </form>`, 'quiz')
   const form = app.querySelector('form')
@@ -135,16 +134,34 @@ function quiz() {
   }
 }
 
+function legend() {
+  return `<div class="legend">
+    ${axes.map(([label,lo,hi],i) => `<div><b>${label}</b>
+      <span><strong>${poles[i][0]}</strong> ${lo}</span>
+      <span><strong>${poles[i][1]}</strong> ${hi}</span></div>`).join('')}
+    <p>末尾の <b>-A</b> は好みがはっきり、<b>-B</b> はゆるやか。4軸の中心からの距離が平均6点以上（最大12点）ならAです。5つ目の軸や優劣ではありません。</p>
+    <p>同点の軸がある場合は候補だけを表示し、末尾の記号はつけません。</p>
+  </div>`
+}
+
 function scales() {
   return `<section class="meters"><h2>あなたの4つの傾向</h2>
   ${outcome.totals.map((n,i) => {
     const [name, left, right] = axes[i]
     const leaning = n === 0 ? 'どちらも' : (Math.abs(n) <= 3 ? 'やや' : '') + (n > 0 ? right : left)
-    return `<div class="meter"><div><b>${name}</b><strong>${leaning}</strong></div>
-      <meter aria-label="${name}" min="-${max}" max="${max}" value="${n}" aria-valuetext="${leaning}"></meter><div class="pin" style="--x:${50+48*n/max}%" aria-hidden="true"></div>
-      <div class="poles"><span>${left}</span><span>${right}</span></div></div>`
+    const [lo,hi] = poles[i]
+    const side = n === 0 ? 'neutral' : n > 0 ? 'right' : 'left'
+    return `<div class="meter ${side}">
+      <div class="meter-head"><b>${name}</b><strong>${leaning}</strong></div>
+      <div class="track" style="--x:${50 + 48*n/max}%">
+        <meter aria-label="${name}" min="-${max}" max="${max}" value="${n}" aria-valuetext="${leaning}"></meter>
+        <i class="pin"></i>
+      </div>
+      <div class="poles"><span><b>${lo[0]}</b>${left}</span><span>${right}<b>${hi[0]}</b></span></div>
+    </div>`
   }).join('')}
-  <p>中央に近いほど、両方の好みが混ざっています。</p></section>`
+  <p>中央に近いほど、両方の好みが混ざっています。</p>
+  <details><summary>タイプコードの読み方</summary>${legend()}</details></section>`
 }
 function result(id) {
   const { matches } = outcome
@@ -154,20 +171,23 @@ function result(id) {
       <p>${matches.length === 16 ? '4つの軸すべてが同点でした。今回はタイプを判定できません。' : '「どちらも」の軸があります。今のあなたに近い候補は'+matches.length+'タイプです。'}</p>
       <button class="link edit">最後の質問に戻る</button>
       ${scales()}<h2>${matches.length===16?'16タイプを見てみる':'気になる候補を選ぶ'}</h2>
-      <div class="gallery">${matches.map(p => `<button data-id="${p.id}">${cat(p.id)}<b>${p.name}</b><small>${axes.map((a,i) => outcome.totals[i]===0 ? a[p.id & (8 >> i) ? 2 : 1] : '').filter(Boolean).join('・')}</small></button>`).join('')}</div>
+      <div class="gallery">${matches.map(p => `<button data-id="${p.id}">${cat(p.id)}<span class="candidate">${p.prefix}</span><b>${p.name}</b><small>${axes.map((a,i) => outcome.totals[i]===0 ? a[p.id & (8 >> i) ? 2 : 1] : '').filter(Boolean).join('・')}</small></button>`).join('')}</div>
       <button class="link restart">最初からやり直す</button>`, 'result mix')
     app.querySelectorAll('[data-id]').forEach(el => { el.onclick = () => result(Number(el.dataset.id)) })
   } else {
     const p = profiles[id ?? matches[0].id]
     activeId = p.id
-    show(`<article class="ticket">
+    show(`<div class="identity"><article class="ticket">
       <div class="ticket-top"><span>${tied ? '選んだ候補' : 'あなたのタイプ'}</span><b>No. ${number(p.id+1)} / 16</b></div>
       ${cat(p.id)}
+      <div class="type-code">${typeCode(p,outcome.suffix)}</div>
       <h1>${p.name}</h1><p>${p.hook}</p>
-      <div class="tear"></div><div class="share-actions"><button id="save">画像を保存</button><button class="cta" id="share">シェアする ${arrow}</button></div>
-      <small>シェアするのは、上のタイプ名と一言だけ。</small>
+      <div class="tear"></div><div class="share-actions"><button id="save">画像を保存</button><button class="cta" id="share">シェアする</button></div>
+      <small>共有するのはコード・タイプ名・一言だけ。</small>
     </article>
     ${tied?'<button class="link" id="others">ほかの候補に戻る</button>':''}
+    </div>
+    <div class="insight">
     <section class="reading"><h2>${tied?'このタイプの素顔':'ふたりきりの素顔'}</h2><p>${p.story}</p>
       <h3>弱いのは、こんな瞬間</h3><p>${p.trigger}</p>
       <h3>今夜、言ってみるなら</h3><blockquote>「${p.line}」</blockquote>
@@ -183,10 +203,10 @@ function result(id) {
       <small>押すと当サイトにタイプ番号と成人確認を送ります。回答は送りません。</small>
     </section>
     <div class="again"><button class="link edit">回答を見直す</button>
-    <button class="link restart">最初からやり直す</button></div>`, 'result')
+    <button class="link restart">最初からやり直す</button></div></div>`, 'result')
     if (tied) app.querySelector('#others').onclick = () => result()
-    app.querySelector('#save').onclick = e => downloadCard(p, e.currentTarget, tied)
-    app.querySelector('#share').onclick = () => share(p, tied)
+    app.querySelector('#save').onclick = e => downloadCard(p, e.currentTarget, outcome.suffix)
+    app.querySelector('#share').onclick = () => share(p, outcome.suffix)
     if (catalogEnabled) app.querySelector('#load').onclick = () => recommendations(activeId)
     else app.querySelector('.pr').remove()
   }
@@ -194,23 +214,18 @@ function result(id) {
   app.querySelector('.restart').onclick = home
 }
 
-function publicText(p, tied) {
-  return tied ? '夜の偏愛ねこ診断で気になったのは「'+p.name+'」。\n'+p.hook+'\n#夜の偏愛ねこ診断 #16タイプ' : shareText(p)
-}
-function share(p, tied) {
-  const text = publicText(p,tied)
-  const url = new URL('./', location.href).href
-  modal('シェアする内容', '<p class="preview"></p><p class="url"></p><div class="choices"><button class="cta" id="copy">文章とURLをコピー</button><a id="post" target="_blank" rel="noopener noreferrer">Xで投稿画面を開く ↗</a></div><small>リンク先は診断のトップです。公開範囲をご確認ください。</small>')
+function share(p, suffix) {
+  const text = shareText(p, suffix)
+  modal('シェアする内容', '<p class="preview"></p><div class="choices"><button class="cta" id="copy">文章をコピー</button><a id="post" target="_blank" rel="noopener noreferrer">Xで投稿画面を開く</a></div><small>回答の詳細や診断ページのURLは共有しません。</small>')
   content.querySelector('.preview').textContent = text
-  content.querySelector('.url').textContent = url
-  content.querySelector('#post').href = 'https://twitter.com/intent/tweet?' + new URLSearchParams({text, url})
+  content.querySelector('#post').href = 'https://twitter.com/intent/tweet?' + new URLSearchParams({text})
   const copy = content.querySelector('#copy')
   copy.onclick = async () => {
-    try { await navigator.clipboard.writeText(text+'\n'+url); copy.textContent = 'コピーしました' }
+    try { await navigator.clipboard.writeText(text); copy.textContent = 'コピーしました' }
     catch {
       const area = document.createElement('textarea')
       area.readOnly = true
-      area.value = text+'\n'+url
+      area.value = text
       copy.replaceWith(area)
       area.select()
     }
@@ -219,17 +234,17 @@ function share(p, tied) {
     const button = document.createElement('button')
     button.textContent = 'ほかのアプリで共有'
     button.onclick = async () => {
-      try { await navigator.share({text, url}) }
+      try { await navigator.share({text}) }
       catch (e) { if (e.name !== 'AbortError') button.textContent = '共有できません。コピーをお試しください' }
     }
     content.querySelector('.choices').prepend(button)
   }
 }
-async function downloadCard(p, button, tied) {
+async function downloadCard(p, button, suffix) {
   button.disabled = true
   try {
     const { renderCard } = await import('./share.js')
-    const blob = await renderCard(p, tied)
+    const blob = await renderCard(p, suffix)
     if (!button.isConnected) return
     if (imageUrl) URL.revokeObjectURL(imageUrl)
     imageUrl = URL.createObjectURL(blob)
@@ -271,7 +286,7 @@ async function recommendations(id) {
       link.rel = 'sponsored nofollow noopener noreferrer'
       link.target = '_blank'
       link.href = item.url
-      link.textContent = item.title + ' ↗'
+      link.textContent = item.title + ''
       area.append(link)
     }
     if (!area.childElementCount) area.textContent = '今は条件に合う作品がありません。'
