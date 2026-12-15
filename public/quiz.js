@@ -12,7 +12,13 @@ export const poles = [
   ['Receive', 'Initiate'], ['Familiar', 'Novel'],
   ['Words', 'Sensory'], ['Direct', 'Teasing']
 ]
-function prefix(id) {
+export const tieQuestions = [
+  ['いい雰囲気の帰り道、次の約束はどちらから切り出すほうがうれしい？', '相手から誘われたい', '自分から誘いたい'],
+  ['ふたりで過ごすなら、今日はどちらの夜を選ぶ？', '慣れた場所で、ゆっくり過ごす夜', '初めての場所で、気分を変える夜'],
+  ['好きな人が隣にいるとき、よりドキッとするのは？', '耳元で、そっと名前を呼ばれる', '肩が触れて、相手の温かさを感じる'],
+  ['気持ちが通じた瞬間、どちらの距離の縮め方が好き？', '気持ちをまっすぐ伝える', '少し焦らし合って、その時間も楽しむ']
+]
+function codeForId(id) {
   return poles.map(([lo,hi],i) => (id & (8 >> i) ? hi : lo)[0]).join('')
 }
 
@@ -49,7 +55,7 @@ export const questions = [
 ]
 export const labels = ['当てはまらない', 'あまり当てはまらない', 'どちらともいえない', 'やや当てはまる', '当てはまる']
 export const max = 12
-export function score(answers) {
+export function score(answers, picks = []) {
   if (answers.length !== questions.length) throw new Error('Incomplete quiz')
   const totals = axes.map(() => 0)
   questions.forEach(([axis, direction], i) => {
@@ -57,13 +63,13 @@ export function score(answers) {
     if (!Number.isInteger(vote) || vote < -2 || vote > 2) throw new TypeError('Invalid answer')
     totals[axis] += direction * vote
   })
-  const matches = profiles.filter(({id}) => totals.every((n, i) =>
-    n === 0 || (n > 0) === Boolean(id & (8 >> i))))
-  // A/B describes the average distance from the midpoint, not a fifth axis.
-  // Ties are candidates for browsing, not an assigned code.
-  const magnitude = totals.reduce((sum,n) => sum + Math.abs(n), 0) / axes.length
-  const suffix = matches.length !== 1 ? '' : magnitude >= max/2 ? 'A' : 'B'
-  return { matches, totals, suffix }
+  const ties = totals.flatMap((n,i) => n === 0 ? [i] : [])
+  if (ties.some(i => picks[i] !== undefined && picks[i] !== -1 && picks[i] !== 1)) {
+    throw new TypeError('Invalid tie-break choice')
+  }
+  const pending = ties.filter(i => picks[i] === undefined)
+  const id = totals.reduce((sum,n,i) => sum + ((n || picks[i]) > 0 ? 8 >> i : 0), 0)
+  return { totals, ties, pending, profile:pending.length ? null : profiles[id] }
 }
 
 export const profiles = [
@@ -83,15 +89,10 @@ export const profiles = [
   ['恋の脚本家', '台詞は決めた。結末はふたり次第。', '二人のためにちょっとした別世界を用意する猫。役を決めて話してみたり、秘密の合言葉を作ったり。相手のアドリブに本気でときめきます。', 'こちらの想像を超えてくる、相手のとっさのひと言。', '今夜だけ、呼び名を変えてみない？'],
   ['月夜の案内人', '寄り道の理由は、もう少し手をつなぐこと。', '普段と違う道を選んで、自分から距離を縮めるタイプ。初めての風景の中で、相手が安心して身を寄せてくれると、ぐっと気持ちが高まります。', '少し冷えた夜に、コート越しに伝わるぬくもり。', 'この先、二人で歩いてみたい。手をつないでいい？'],
   ['真夜中の怪盗', '予告状は「今夜、ちょっと空けといて」。', 'いつもと違う舞台で、少しずつ期待を膨らませるのが好き。照明ひとつで空気を変える演出派です。何より好きなのは、相手が楽しそうに目を輝かせる瞬間。', '仕掛けに気づいた相手が、そっと距離を詰めたとき。', '今日は私が案内役。途中で交代もありね。']
-].map(([name, hook, story, trigger, line], id) => ({id, name, hook, story, trigger, line, prefix:prefix(id)}))
+].map(([name, hook, story, trigger, line], id) => ({id, name, hook, story, trigger, line, code:codeForId(id)}))
 
-export function typeCode(profile, suffix) {
-  return profile.prefix + (suffix === 'A' || suffix === 'B' ? '-' + suffix : '')
-}
-
-export function shareText(profile, suffix) {
-  const lead = suffix ? '私のタイプは' : '気になった候補は'
-  return lead + typeCode(profile,suffix) + '「' + profile.name + '」。\n' +
-    profile.hook + '\n#夜の偏愛ねこ診断 #16タイプ'
+export function shareText({code, name, hook}) {
+  return '私のタイプは' + code + '「' + name + '」。\n' +
+    hook + '\n#夜の偏愛ねこ診断 #16タイプ'
 }
 export const number = n => String(n).padStart(2, '0')

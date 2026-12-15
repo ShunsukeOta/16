@@ -1,6 +1,6 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {questions, profiles, labels, axes, score, max, shareText} from '../public/quiz.js'
+import {questions, profiles, labels, axes, tieQuestions, score, max, shareText} from '../public/quiz.js'
 import {cat} from '../public/neko.js'
 
 test('24 distinct prompts split evenly into four axes with three reverse keys each', () => {
@@ -26,21 +26,24 @@ test('all 16 profiles, hooks and illustrations are unique and reachable', () => 
   profiles.forEach(profile=>{
     const signs = profile.id.toString(2).padStart(4,'0').split('').map(n=>n==='1'?1:-1)
     for(const intensity of [1,2]) {
-      const {matches, totals}=score(questions.map(([i,sign])=>signs[i]*sign*intensity))
+      const {profile: actual, totals, ties}=score(questions.map(([i,sign])=>signs[i]*sign*intensity))
       assert.deepEqual(totals,signs.map(sign=>sign*intensity*max/2))
-      assert.deepEqual(matches,[profile])
+      assert.equal(actual,profile)
+      assert.deepEqual(ties,[])
     }
   })
 })
 
-test('neutral and uniform acquiescence stay undecided; mixed ties retain all candidates', () => {
+test('neutral and uniform acquiescence stay undecided; mixed ties only request choices on tied axes', () => {
   for(let vote=-2;vote<=2;vote++){
     const result=score(Array(24).fill(vote))
     assert.deepEqual(result.totals,[0,0,0,0])
-    assert.equal(result.matches.length,16)
+    assert.equal(result.profile,null)
+    assert.deepEqual(result.pending,[0,1,2,3])
   }
   const mixed = score(questions.map(([i,sign])=>i%2?sign:0))
-  assert.deepEqual(mixed.matches.map(p=>p.id), [5,7,13,15])
+  assert.deepEqual(mixed.pending,[0,2])
+  assert.deepEqual(tieQuestions.map(q=>q.length),[3,3,3,3])
 })
 
 test('one step either side of zero on each question respects its axis and orientation', () => {
@@ -50,8 +53,8 @@ test('one step either side of zero on each question respects its axis and orient
       answers[i]=n
       const result=score(answers)
       assert.deepEqual(result.totals, axes.map((_,j)=>j===axis?n*key:0))
-      assert.equal(result.matches.length,8)
-      assert.ok(result.matches.every(p=>Boolean(p.id&(8>>axis))===(n*key>0)))
+      assert.equal(result.pending.length,3)
+      assert.ok(!result.pending.includes(axis))
     }
   })
 })
@@ -75,37 +78,39 @@ test('public copies contain no private reading or referrals', () => {
   }
 })
 
-test('all 81 axis sign patterns produce exactly the compatible profiles', () => {
+
+test('all 81 axis patterns and every possible set of two-way picks yield exactly one compatible code', () => {
+  let cases=0
   for (let k=0;k<81;k++) {
     const signs = k.toString(3).padStart(4,'0').split('').map(n=>Number(n)-1)
-    const {matches}=score(questions.map(([i,key])=>signs[i]*key))
-    assert.equal(matches.length,2**signs.filter(n=>n===0).length)
-    for (const {id} of matches) {
-      const bits = id.toString(2).padStart(4,'0')
-      signs.forEach((sign,i)=>{if(sign!==0) assert.equal(sign,bits[i]==='1'?1:-1)})
+    const votes = questions.map(([i,key])=>signs[i]*key)
+    const ties=signs.flatMap((n,i)=>n===0?[i]:[])
+    assert.deepEqual(score(votes).pending,ties)
+    assert.equal(Boolean(score(votes).profile),ties.length===0)
+    for(let j=0;j<2**ties.length;j++){
+      const picks = []
+      ties.forEach((i,b)=>{picks[i]=j&(1<<b)?1:-1})
+      const {profile,pending,totals}=score(votes,Object.freeze(picks))
+      assert.deepEqual(pending,[])
+      assert.deepEqual(totals,signs.map(n=>n*6))
+      assert.equal(profile.id, signs.reduce((sum,n,i)=>sum+((n||picks[i])>0?8>>i:0),0))
+      cases++
     }
   }
+  assert.equal(cases,256)
 })
-
-test('16 distinct letter codes, magnitude cutoff, candidate labels, share privacy', () => {
-  assert.equal(new Set(profiles.map(p=>p.prefix)).size,16)
-  assert.equal(profiles[14].prefix,'INSD')
-  assert.equal(profiles[0].prefix,'RFWD')
+test('all-neutral and decisively signed answers use the same fixed code', () => {
+  assert.equal(new Set(profiles.map(p=>p.code)).size,16)
+  assert.equal(profiles[14].code,'INSD')
+  assert.equal(profiles[0].code,'RFWD')
   for(const p of profiles){
-    assert.match(p.prefix,/^[RI][FN][WS][DT]$/)
-    const votes=questions.map(([axis,sign])=>p.id & (8>>axis) ? sign : -sign)
-    assert.equal(score(votes).suffix,'A')
-    votes[0]=0
-    assert.equal(score(votes).suffix,'B')
-    for(const suffix of ['A','B']){
-      const text=shareText(p,suffix)
-      assert.ok(text.includes(p.prefix+'-'+suffix))
-      assert.doesNotMatch(text,/https?:|FANZA|広告|Q[0-9]+|%|やや|軸|点数/)
-    }
+    assert.match(p.code,/^[RI][FN][WS][DT]$/)
+    const picks=axes.map((_,i)=>p.id&(8>>i)?1:-1)
+    assert.equal(score(Array(24).fill(0),picks).profile,p)
+    assert.equal(score(questions.map(([i,sign])=>picks[i]*sign*2),picks.map(n=>-n)).profile,p)
+    const text=shareText(p)
+    assert.ok(text.includes(p.code+'「'))
+    assert.doesNotMatch(text,/-[AB]|https?:|FANZA|広告|Q[0-9]+|%|軸|点数/)
   }
-  const ties=score(questions.map(([i,d])=>i===0?0:d*2))
-  assert.equal(ties.suffix,'')
-  assert.equal(score(Array(24).fill(0)).suffix,'')
-  assert.match(shareText(ties.matches[0],ties.suffix),/候補/)
-  assert.doesNotMatch(shareText(ties.matches[0],ties.suffix),/-[AB]/)
+  assert.throws(()=>score(Array(24).fill(0),[0]))
 })

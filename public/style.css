@@ -1,5 +1,5 @@
 *{box-sizing:border-box}
-@font-face{font-family:"Noto Sans JP";font-style:normal;font-weight:100 900;font-display:swap;src:url("./NotoSansJP.woff2") format("woff2")}
+@font-face{font-family:"Noto Sans JP";font-style:normal;font-weight:100 900;font-display:swap;src:url("./NotoSansJP.woff2?v=3") format("woff2")}
 :root{--ink:#241b24;--red:#bf2c35;--paper:#fff7e9;--dim:#645754;--rule:#d6caba;--sans:"Noto Sans JP","Hiragino Sans","Yu Gothic",Meiryo,sans-serif}
 html{background:var(--paper);color:var(--ink);font-family:var(--sans);-webkit-text-size-adjust:100%}
 body,h1,h2,h3,p,fieldset,legend,blockquote{margin:0;padding:0}
@@ -95,8 +95,6 @@ legend{padding:23px 0 0;line-height:1.7;font-size:clamp(16px,4.4vw,18px);font-we
 .share-actions .cta svg{width:18px}
 .ticket small{margin-top:13px;font-size:12px}
 .again .link{margin:0}
-.gallery{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:15px 0}
-.gallery button{border:1px solid var(--rule);border-radius:12px;padding:10px 4px 15px;font-size:14px;background:#fffaf0}
 dialog{border:1px solid var(--ink);border-radius:16px;background:var(--paper);width:min(500px,92vw);max-height:88svh;padding:0;color:var(--ink)}
 dialog::backdrop{background:#160f19a8}
 .sheet{padding:20px 22px 28px}
@@ -111,16 +109,15 @@ dialog::backdrop{background:#160f19a8}
 .sheet a.cta{margin:16px 0}
 @media(max-width:360px){.cta{font-size:13px;padding:10px;gap:6px}header{min-height:58px}.brand{gap:4px}#info{font-size:12px}.sheet{padding:18px 15px}.sheet h2{font-size:17px}footer{font-size:12px}.scale label{--s:36px}.home{padding-top:16px}.entry p{font-size:12px}.stamp{font-size:12px}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
-.gallery small{font-size:12px;line-height:1.65;margin:5px 4px 0;text-wrap:balance}
 
 /* Keep the compact illustrated layout readable at phone widths. */
-.entry p, .reading p, .mix>p, .sheet p, .preview{font-size:1rem}
+.entry p, .reading p, .sheet p, .preview{font-size:1rem}
 .quiz-head p, .meters p, .link, .entry .facts, #info{font-size:.875rem}
 @media(max-width:390px){ .entry p {text-wrap:balance} .poster{max-width:min(90%,36svh)} .entry p br{display:none} }
 @media(max-width:355px){header{gap:8px}.brand{font-size:13px}#info{font-size:12px}footer{flex-wrap:wrap;justify-content:center;padding:6px 0;gap:0 6px}}
 
 /* The reading and meter styles are independent of optional catalog styles. */
-.result:not(.mix){display:grid;gap:2rem;align-items:start}
+.result{display:grid;gap:2rem;align-items:start}
 .identity,.insight{min-width:0}
 .identity{text-align:center}
 .ticket-top{font-size:.875rem;letter-spacing:.03em}
@@ -133,7 +130,7 @@ dialog::backdrop{background:#160f19a8}
 .result h2{font-size:clamp(1.375rem,5vw,1.6rem);letter-spacing:.025em}
 .reading h2,.meters h2{display:flex;gap:.6em;align-items:center}
 .reading h2:after,.meters h2:after{content:"";height:1px;flex:1;background:var(--rule)}
-.reading p,.mix>p{margin-top:.75rem;line-height:2}
+.reading p{margin-top:.75rem;line-height:2}
 .reading h3,.sheet h3{margin:1.25rem 0 0;font-size:1rem;color:var(--red)}
 .reading h3+p{margin-top:.3rem}
 .reading blockquote{font-size:1.125rem;line-height:1.8;font-weight:700;padding:1rem 1.125rem;background:#ffdfd6;border-radius:16px 16px 16px 3px;margin:.7rem 0}
@@ -161,9 +158,8 @@ meter{position:absolute;width:1px;height:1px;clip-path:inset(50%)}
 .legend b{color:var(--red);grid-column:1/-1}
 .legend span,.legend p{font-size:.875rem;line-height:1.7}
 .legend strong{display:block}
-.candidate{display:block;letter-spacing:.08em;color:var(--red);font-weight:900;font-size:1.125rem;line-height:1.6}
 @media(min-width:900px){
-  .result:not(.mix){grid-template-columns:minmax(340px,.88fr) 1.12fr;width:min(100%,1000px);gap:clamp(2rem,5vw,4.5rem);padding:3.25rem 0}
+  .result{grid-template-columns:minmax(340px,.88fr) 1.12fr;width:min(100%,1000px);gap:clamp(2rem,5vw,4.5rem);padding:3.25rem 0}
   .reading{padding-top:.5rem}
   .meters{margin-bottom:1rem}
   .type-code{font-size:3rem}
@@ -182,3 +178,19 @@ meter{position:absolute;width:1px;height:1px;clip-path:inset(50%)}
 #load[hidden]{display:none}
 #recs:not(:empty){margin:12px 0}
 #recs a{display:block;padding:13px 0;border-top:1px solid #91818b;overflow-wrap:anywhere;text-decoration:underline;text-underline-offset:4px}
+
+.tie-head{margin-bottom:1.25rem}
+.tie-kicker,.tie-item legend span{font-size:.875rem;font-weight:800;color:var(--red)}
+.tie-item{margin:0 0 .75rem;padding-bottom:1.25rem}
+.tie-item legend{padding:.65rem 0}
+.tie-item legend span{display:block}
+.tie-options{display:grid;gap:.6rem}
+.tie-options label{display:flex;align-items:center;position:relative;cursor:pointer}
+.tie-options input{position:absolute;opacity:0;width:100%;height:100%;margin:0;cursor:pointer}
+.tie-options span{flex:1;display:flex;align-items:center;gap:.75rem;min-height:52px;padding:.75rem .875rem;border:1px solid var(--rule);border-radius:12px;background:#fffdf7;font-weight:600;line-height:1.55}
+.tie-options span:before{content:"";flex:0 0 16px;height:16px;border:1.5px solid var(--red);border-radius:50%}
+.tie-options input:checked+span{background:#ffede8;border-color:var(--red)}
+.tie-options input:checked+span:before{background:var(--red);box-shadow:inset 0 0 0 3px #ffede8}
+.tie-options input:focus-visible+span{outline:2px solid #28669a;outline-offset:2px}
+.tie-item.missing legend{color:var(--red)}
+.again{gap:.5rem;flex-wrap:wrap}

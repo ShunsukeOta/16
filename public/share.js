@@ -1,7 +1,7 @@
 import {cat} from './neko.js'
-import {number, typeCode} from './quiz.js'
+import {number} from './quiz.js?v=3'
 
-export async function renderCard(profile, suffix) {
+export async function renderCard(profile) {
   const face = '"Noto Sans JP", sans-serif'
   await Promise.all([700,900].map(w => document.fonts.load(w + ' 40px ' + face, profile.name)))
   const canvas = document.createElement('canvas')
@@ -21,12 +21,12 @@ export async function renderCard(profile, suffix) {
     ctx.fillText(s,540,y,910)
   }
   text('夜の偏愛ねこ診断',145,52,dark,900)
-  text((suffix ? 'あなたのタイプ' : '気になる候補')+'　No. '+number(profile.id+1)+' / 16',220,34,red)
+  text('あなたのタイプ'+'　No. '+number(profile.id+1)+' / 16',220,34,red)
   const art = new Image()
   art.src = 'data:image/svg+xml;charset=utf-8,'+encodeURIComponent(cat(profile.id).replace('<svg ', '<svg width="1200" height="915" '))
   await art.decode()
   ctx.drawImage(art,175,239,730,557)
-  text(typeCode(profile,suffix),898,108,red,900)
+  text(profile.code,898,108,red,900)
   text(profile.name,1020,88,dark,900)
   text(profile.hook,1114,40,dark)
   text('#夜の偏愛ねこ診断　　18+',1232,31,red)

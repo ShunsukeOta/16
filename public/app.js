@@ -1,4 +1,4 @@
-import { axes, poles, typeCode, questions, labels, max, score, profiles, shareText, number } from './quiz.js'
+import { axes, poles, tieQuestions, questions, labels, max, score, shareText, number } from './quiz.js?v=3'
 import { cat } from './neko.js'
 
 const app = document.querySelector('#app')
@@ -7,7 +7,7 @@ const content = document.querySelector('#content')
 const catalogEnabled = document.querySelector('meta[name="catalog"]')?.content === 'on'
 const pageSize = 4
 const pageCount = questions.length / pageSize
-let answers = [], page = 0, outcome, controller, imageUrl, activeId
+let answers = [], picks = [], page = 0, outcome, controller, imageUrl, activeId
 
 function show(html, mode) {
   controller?.abort()
@@ -30,7 +30,7 @@ document.querySelector('#info').onclick = () => modal('診断のしくみ', `
   ${legend()}
   <h3>どうやって決まる？</h3>
   <p>1つの軸につき6問。回答を −2 〜 +2 点で数え、逆向きの設問は点数の符号を逆にします。合計点のプラス・マイナスで各軸の向きを決めます。4つの軸に2方向ずつで、組み合わせは16通りです。</p>
-  <p>0点の軸は「どちらも」。ひとつに決めつけず候補を表示します。中央からの距離は今回の回答の偏りで、正確さや人口比ではありません。</p>
+  <p>同点の軸だけ二択の質問で補い、結果は1タイプに決まります。メーターの位置は24問の得点で、正確さや人口比ではありません。</p>
   <p>独自のエンタメ診断です。公式のMBTI®検査や、科学的に検証された心理検査ではありません。回答はいつでもやめられます。</p>`)
 document.querySelector('#privacy').onclick = () => modal('広告・プライバシー', `
   <p>18歳以上の方を対象としたエンタメ診断です。診断コンテンツおよび広告の掲載は、当サイト運営者の責任で行っています。</p>
@@ -44,6 +44,7 @@ document.querySelector('#privacy').onclick = () => modal('広告・プライバ�
 
 function home() {
   answers = []
+  picks = []
   page = 0
   outcome = undefined
   activeId = undefined
@@ -128,19 +129,59 @@ function quiz() {
       field.scrollIntoView({block:'center'})
       field.querySelector('input').focus({preventScroll:true})
     } else if (last) {
-      outcome = score(answers)
-      result()
+      outcome = score(answers,picks)
+      if (outcome.ties.length) tieBreak()
+      else result()
     } else { page++; quiz() }
   }
 }
 
+function tieBreak() {
+  const tiedCount = outcome.ties.length
+  show(`<div class="quiz-head tie-head">
+      <div class="tie-kicker">同点の軸だけ・あと${tiedCount}問</div>
+      <h1>最後に、もう少しだけ。</h1>
+      <p>同じ点数になった項目だけ、どちらか選んでください。迷ったら、今の気分で。</p>
+    </div>
+    <form autocomplete="off">${outcome.ties.map(i => {
+      const [question, ...choices] = tieQuestions[i]
+      return `<fieldset class="tie-item" id="tie${i}">
+        <legend><span>${axes[i][0]}</span>${question}</legend>
+        <div class="tie-options">${choices.map((text,index) => {
+          const value = index === 0 ? -1 : 1
+          return `<label><input type="radio" name="tie${i}" value="${value}" ${picks[i] === value ? 'checked' : ''}><span>${text}</span></label>`
+        }).join('')}</div>
+      </fieldset>`
+    }).join('')}
+      <div class="actions"><button class="link" type="button" id="tie-back">戻る</button>
+        <button class="cta">結果を見る</button></div>
+      <div id="warning" role="alert"></div>
+    </form>`, 'quiz tie-break')
+  const form = app.querySelector('form')
+  form.onchange = ({target}) => {
+    picks[Number(target.name.slice(3))] = Number(target.value)
+    target.closest('fieldset').classList.remove('missing')
+    app.querySelector('#warning').textContent = ''
+  }
+  app.querySelector('#tie-back').onclick = quiz
+  form.onsubmit = e => {
+    e.preventDefault()
+    outcome = score(answers,picks)
+    if (outcome.pending.length) {
+      app.querySelector('#warning').textContent = '各質問でどちらかを選んでください。'
+      const field = app.querySelector('#tie'+outcome.pending[0])
+      field.classList.add('missing')
+      field.querySelector('input').focus()
+    } else result()
+  }
+}
 function legend() {
   return `<div class="legend">
     ${axes.map(([label,lo,hi],i) => `<div><b>${label}</b>
       <span><strong>${poles[i][0]}</strong> ${lo}</span>
       <span><strong>${poles[i][1]}</strong> ${hi}</span></div>`).join('')}
-    <p>末尾の <b>-A</b> は好みがはっきり、<b>-B</b> はゆるやか。4軸の中心からの距離が平均6点以上（最大12点）ならAです。5つ目の軸や優劣ではありません。</p>
-    <p>同点の軸がある場合は候補だけを表示し、末尾の記号はつけません。</p>
+    <p>タイプコードは4軸の頭文字。結果が同じタイプなら、コードはいつも同じです。</p>
+    <p>24問で同点だった軸は、最後の二択で決めます。</p>
   </div>`
 }
 
@@ -148,7 +189,8 @@ function scales() {
   return `<section class="meters"><h2>あなたの4つの傾向</h2>
   ${outcome.totals.map((n,i) => {
     const [name, left, right] = axes[i]
-    const leaning = n === 0 ? 'どちらも' : (Math.abs(n) <= 3 ? 'やや' : '') + (n > 0 ? right : left)
+    const pickedSide = n === 0 ? picks[i] : 0
+    const leaning = pickedSide ? '二択で ' + (pickedSide > 0 ? right : left) : (Math.abs(n) <= 3 ? 'やや' : '') + (n > 0 ? right : left)
     const [lo,hi] = poles[i]
     const side = n === 0 ? 'neutral' : n > 0 ? 'right' : 'left'
     return `<div class="meter ${side}">
@@ -160,62 +202,51 @@ function scales() {
       <div class="poles"><span><b>${lo[0]}</b>${left}</span><span>${right}<b>${hi[0]}</b></span></div>
     </div>`
   }).join('')}
-  <p>中央に近いほど、両方の好みが混ざっています。</p>
+  <p>目盛りは24問の得点です。同点の軸は中央に表示し、選んだ二択でコードを決めています。</p>
   <details><summary>タイプコードの読み方</summary>${legend()}</details></section>`
 }
-function result(id) {
-  const { matches } = outcome
-  const tied = matches.length > 1
-  if (tied && id === undefined) {
-    show(`<h1>ひとつに絞れない、<br>ミックス派です。</h1>
-      <p>${matches.length === 16 ? '4つの軸すべてが同点でした。今回はタイプを判定できません。' : '「どちらも」の軸があります。今のあなたに近い候補は'+matches.length+'タイプです。'}</p>
-      <button class="link edit">最後の質問に戻る</button>
-      ${scales()}<h2>${matches.length===16?'16タイプを見てみる':'気になる候補を選ぶ'}</h2>
-      <div class="gallery">${matches.map(p => `<button data-id="${p.id}">${cat(p.id)}<span class="candidate">${p.prefix}</span><b>${p.name}</b><small>${axes.map((a,i) => outcome.totals[i]===0 ? a[p.id & (8 >> i) ? 2 : 1] : '').filter(Boolean).join('・')}</small></button>`).join('')}</div>
-      <button class="link restart">最初からやり直す</button>`, 'result mix')
-    app.querySelectorAll('[data-id]').forEach(el => { el.onclick = () => result(Number(el.dataset.id)) })
-  } else {
-    const p = profiles[id ?? matches[0].id]
-    activeId = p.id
-    show(`<div class="identity"><article class="ticket">
-      <div class="ticket-top"><span>${tied ? '選んだ候補' : 'あなたのタイプ'}</span><b>No. ${number(p.id+1)} / 16</b></div>
-      ${cat(p.id)}
-      <div class="type-code">${typeCode(p,outcome.suffix)}</div>
-      <h1>${p.name}</h1><p>${p.hook}</p>
-      <div class="tear"></div><div class="share-actions"><button id="save">画像を保存</button><button class="cta" id="share">シェアする</button></div>
-      <small>共有するのはコード・タイプ名・一言だけ。</small>
-    </article>
-    ${tied?'<button class="link" id="others">ほかの候補に戻る</button>':''}
-    </div>
-    <div class="insight">
-    <section class="reading"><h2>${tied?'このタイプの素顔':'ふたりきりの素顔'}</h2><p>${p.story}</p>
-      <h3>弱いのは、こんな瞬間</h3><p>${p.trigger}</p>
-      <h3>今夜、言ってみるなら</h3><blockquote>「${p.line}」</blockquote>
-      <small>好みはその日次第。相手の気持ちも、言葉で確かめてください。</small>
-    </section>
-    ${scales()}
-    <section class="pr">
-      <div class="tag">PR ｜ 18歳以上限定</div>
-      <h2>${p.name}に合う動画</h2>
-      <p>このタイプの好みに合わせて、FANZAの作品を探せます。アフィリエイト広告を含みます。</p>
-      <div id="recs" aria-live="polite"></div>
-      <button type="button" id="load">18歳以上です。作品を見る</button>
-      <small>押すと当サイトにタイプ番号と成人確認を送ります。回答は送りません。</small>
-    </section>
-    <div class="again"><button class="link edit">回答を見直す</button>
-    <button class="link restart">最初からやり直す</button></div></div>`, 'result')
-    if (tied) app.querySelector('#others').onclick = () => result()
-    app.querySelector('#save').onclick = e => downloadCard(p, e.currentTarget, outcome.suffix)
-    app.querySelector('#share').onclick = () => share(p, outcome.suffix)
-    if (catalogEnabled) app.querySelector('#load').onclick = () => recommendations(activeId)
-    else app.querySelector('.pr').remove()
-  }
+function result() {
+  const p = outcome.profile
+  activeId = p.id
+  show(`<div class="identity"><article class="ticket">
+    <div class="ticket-top"><span>あなたのタイプ</span><b>No. ${number(p.id+1)} / 16</b></div>
+    ${cat(p.id)}
+    <div class="type-code">${p.code}</div>
+    <h1>${p.name}</h1><p>${p.hook}</p>
+    <div class="tear"></div><div class="share-actions"><button id="save">画像を保存</button><button class="cta" id="share">シェアする</button></div>
+    <small>共有するのはコード・タイプ名・一言だけ。</small>
+  </article>
+  </div>
+  <div class="insight">
+  <section class="reading"><h2>ふたりきりの素顔</h2><p>${p.story}</p>
+    <h3>弱いのは、こんな瞬間</h3><p>${p.trigger}</p>
+    <h3>今夜、言ってみるなら</h3><blockquote>「${p.line}」</blockquote>
+    <small>好みはその日次第。相手の気持ちも、言葉で確かめてください。</small>
+  </section>
+  ${scales()}
+  <section class="pr">
+    <div class="tag">PR ｜ 18歳以上限定</div>
+    <h2>${p.name}に合う動画</h2>
+    <p>このタイプの好みに合わせて、FANZAの作品を探せます。アフィリエイト広告を含みます。</p>
+    <div id="recs" aria-live="polite"></div>
+    <button type="button" id="load">18歳以上です。作品を見る</button>
+    <small>押すと当サイトにタイプ番号と成人確認を送ります。回答は送りません。</small>
+  </section>
+  <div class="again"><button class="link edit">回答を見直す</button>
+  ${outcome.ties.length ? '<button class="link" id="edit-tie">二択を見直す</button>' : ''}
+  <button class="link restart">最初からやり直す</button></div></div>`, 'result')
+  app.querySelector('#save').onclick = e => downloadCard(p, e.currentTarget)
+  app.querySelector('#share').onclick = () => share(p)
+  if (catalogEnabled) app.querySelector('#load').onclick = () => recommendations(activeId)
+  else app.querySelector('.pr').remove()
+  const editTie = app.querySelector('#edit-tie')
+  if (editTie) editTie.onclick = tieBreak
   app.querySelector('.edit').onclick = quiz
   app.querySelector('.restart').onclick = home
 }
 
-function share(p, suffix) {
-  const text = shareText(p, suffix)
+function share(p) {
+  const text = shareText(p)
   modal('シェアする内容', '<p class="preview"></p><div class="choices"><button class="cta" id="copy">文章をコピー</button><a id="post" target="_blank" rel="noopener noreferrer">Xで投稿画面を開く</a></div><small>回答の詳細や診断ページのURLは共有しません。</small>')
   content.querySelector('.preview').textContent = text
   content.querySelector('#post').href = 'https://twitter.com/intent/tweet?' + new URLSearchParams({text})
@@ -240,11 +271,11 @@ function share(p, suffix) {
     content.querySelector('.choices').prepend(button)
   }
 }
-async function downloadCard(p, button, suffix) {
+async function downloadCard(p, button) {
   button.disabled = true
   try {
-    const { renderCard } = await import('./share.js')
-    const blob = await renderCard(p, suffix)
+    const { renderCard } = await import('./share.js?v=3')
+    const blob = await renderCard(p)
     if (!button.isConnected) return
     if (imageUrl) URL.revokeObjectURL(imageUrl)
     imageUrl = URL.createObjectURL(blob)
